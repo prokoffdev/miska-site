@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>Миска — забота о питомце</title>
+  
+  <!-- PWA & Mobile Meta Tags -->
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4F6FA" media="(prefers-color-scheme: light)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Миска">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <link rel="manifest" href="./manifest.json?v=20260928_01">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=20260928_01">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=20260928_01">
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png?v=20260928_01">
+  <link rel="icon" type="image/png" href="./logo.png?v=20260928_01">
+  <link rel="shortcut icon" href="./favicon.ico?v=20260928_01">
+
+  <!-- Конфигурация режима статического хостинга -->
+  <script src="./static-config.js"></script>
+  <!-- Мессенджеры: SDK Telegram и МАКС -->
+  <script src="./vendor/telegram-web-app.js?v=20261007_12"></script>
+  <script>
+    try {
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+    } catch(e) {}
+    if (!window.TelegramWebviewProxy && !(location.hash && location.hash.includes('tgWebAppData'))) {
+      var ms = document.createElement('script');
+      ms.src = 'https://st.max.ru/js/max-web-app.js';
+      ms.async = true;
+      document.head.appendChild(ms);
+    }
+  </script>
+  <script>
+    // Глобальная заглушка bridge для Safari iOS и ранней инициализации
+    var bridge = window.bridge = window.bridge || {
+      isMax: false,
+      isTelegram: false,
+      isMessenger: false,
+      isStandalone: false,
+      getToken: function() {
+        try { return localStorage.getItem('miska_session_token') || localStorage.getItem('miska_token'); } catch(e) { return null; }
+      },
+      setToken: function(t) {
+        try {
+          if (t) { localStorage.setItem('miska_session_token', t); localStorage.setItem('miska_token', t); }
+          else { localStorage.removeItem('miska_session_token'); localStorage.removeItem('miska_token'); }
+        } catch(e) {}
+      },
+      clearToken: function() {
+        try { localStorage.removeItem('miska_session_token'); localStorage.removeItem('miska_token'); } catch(e) {}
+      },
+      haptic: function(t) {
+        try {
+          var hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+          if (hf) {
+            if (t === 'selection') {
+              if (hf.impactOccurred) hf.impactOccurred('light');
+              else if (hf.selectionChanged) hf.selectionChanged();
+            }
+            else if (t === 'success' || t === 'warning' || t === 'error') hf.notificationOccurred(t);
+            else hf.impactOccurred(t === 'heavy' ? 'heavy' : 'medium');
+          } else if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
+            var params = (t === 'selection') ? {type:'impact', impact_style:'light'} :
+              (t === 'success' || t === 'warning' || t === 'error') ? {type:'notification', notification_type:t} :
+              {type:'impact', impact_style: (t === 'heavy' ? 'heavy' : 'medium')};
+            window.TelegramWebviewProxy.postEvent('web_app_trigger_haptic_feedback', JSON.stringify(params));
+          } else if (navigator.vibrate) {
+            navigator.vibrate(12);
+          }
+        } catch(e) {}
+      },
+      openLink: function(u) { window.open(u, '_blank'); },
+      getColorScheme: function() { return 'light'; },
+      onBack: function() {},
+      setBackButtonVisible: function() {},
+      onThemeChange: function() {},
+      ready: function() {},
+      registerServiceWorker: function() {}
+    };
+
+    // Сброс старого Service Worker кэша при обновлении версии
+    (function() {
+      var BUILD = '20261014_03';
+      try {
+        if (localStorage.getItem('miska_asset_version') !== BUILD) {
+          localStorage.setItem('miska_asset_version', BUILD);
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              for (var i = 0; i < regs.length; i++) regs[i].unregister();
+            });
+          }
+          if (window.caches) {
+            caches.keys().then(function(keys) {
+              for (var i = 0; i < keys.length; i++) caches.delete(keys[i]);
+            });
+          }
+        }
+      } catch (e) {}
+    })();
+
+    (function() {
+      try {
+        var tg = window.Telegram && window.Telegram.WebApp;
+        if (tg) {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.disableVerticalSwipes === 'function') {
+            tg.disableVerticalSwipes();
+          }
+
+          var isDark = tg.colorScheme === 'dark' || (!tg.colorScheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var bg = isDark ? '#121417' : '#F4F6FA';
+          if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(bg);
+          if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(bg);
+          if (typeof tg.setBottomBarColor === 'function') tg.setBottomBarColor(bg);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        }
+
+        var presets = {
+          blue: { c: '#4B8FE0', dc: '#5B9EF0', ai: '#2C6BB8', dai: '#8CBBEE' },
+          purple: { c: '#8B5CF6', dc: '#9D74FF', ai: '#7C3AED', dai: '#A78BFA' },
+          emerald: { c: '#10B981', dc: '#2DD4BF', ai: '#059669', dai: '#5EEAD4' },
+          coral: { c: '#F97316', dc: '#FB923C', ai: '#EA580C', dai: '#FDBA74' },
+          pink: { c: '#EC4899', dc: '#F472B6', ai: '#DB2777', dai: '#F9A8D4' },
+          cyan: { c: '#06B6D4', dc: '#22D3EE', ai: '#0891B2', dai: '#67E8F9' },
+          amber: { c: '#F59E0B', dc: '#FBBF24', ai: '#D97706', dai: '#FCD34D' }
+        };
+        var themeId = localStorage.getItem('miska_accent_theme') || 'blue';
+        var p = presets[themeId] || presets.blue;
+        var isThemeDark = document.documentElement.dataset.theme === 'dark' ||
+          (!document.documentElement.dataset.theme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.style.setProperty('--brand', isThemeDark ? p.dc : p.c);
+        document.documentElement.style.setProperty('--accent-ink', isThemeDark ? p.dai : p.ai);
+        document.documentElement.style.setProperty('--link', isThemeDark ? p.dai : p.ai);
+      } catch (e) {
+        console.warn('TG early init err', e);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./tokens.css?v=20261006_02">
+  <link rel="stylesheet" href="./styles.css?v=20261014_03">
+</head>
+<body>
+  <div id="topbar"></div>
+
+  <div id="app">
+    <div class="loader" id="loader">
+      <img class="loader__mark" src="./logo.png?v=20260928_01" alt="Миска" width="112" height="112">
+      <p>Открываю миску…</p>
+    </div>
+  </div>
+
+  <div id="tabbar"></div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script>
+    function clearCachesAndReload() {
+      var token = null;
+      var sessionToken = null;
+      try { token = localStorage.getItem('miska_token'); } catch(e){}
+      try { sessionToken = localStorage.getItem('miska_session_token'); } catch(e){}
+      function finish() {
+        if (token) { try { localStorage.setItem('miska_token', token); } catch(e){} }
+        if (sessionToken) { try { localStorage.setItem('miska_session_token', sessionToken); } catch(e){} }
+        location.href = location.pathname + '?reload=' + Date.now();
+      }
+      if (window.caches) {
+        caches.keys().then(function(keys) {
+          return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+        }).then(function() {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              return Promise.all(regs.map(function(r) { return r.unregister(); }));
+            }).then(finish).catch(finish);
+          } else {
+            finish();
+          }
+        }).catch(finish);
+      } else {
+        finish();
+      }
+    }
+
+    // Глобальный перехват ошибок инициализации (синтаксис, сбой загрузки модулей, промисы)
+    function showGlobalError(title, detail) {
+      var loader = document.getElementById('loader');
+      if (loader) {
+        loader.innerHTML = '<div style="padding:28px 16px;text-align:center;color:#ef4444;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">' +
+          '<div style="font-size:42px;margin-bottom:8px;">⚠️</div>' +
+          '<div style="font-weight:700;font-size:17px;margin-bottom:8px;color:var(--text, #111);">' + title + '</div>' +
+          '<div style="font-size:12px;color:#666;margin:0 auto 16px;max-width:320px;word-break:break-all;background:rgba(0,0,0,0.05);padding:10px;border-radius:8px;text-align:left;font-family:monospace;">' +
+          detail + '</div>' +
+          '<button onclick="clearCachesAndReload()" style="padding:12px 20px;border-radius:12px;background:#3b82f6;color:#fff;border:none;font-weight:600;font-size:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;">Сбросить кэш и перезагрузить</button>' +
+          '</div>';
+      }
+    }
+
+    window.addEventListener('error', function(event) {
+      console.error('Window error event:', event);
+      var msg = event.message || (event.error && event.error.message) || 'Ошибка скрипта';
+      var src = (event.filename || '') + (event.lineno ? (':' + event.lineno) : '');
+      showGlobalError('Не удалось запустить приложение', msg + (src ? ('\n' + src) : ''));
+    });
+
+    window.addEventListener('unhandledrejection', function(event) {
+      console.error('Unhandled rejection:', event);
+      var reason = event.reason;
+      var msg = (reason && reason.message) || String(reason || 'Ошибка выполнения');
+      showGlobalError('Ошибка загрузки данных', msg);
+    });
+
+    // Если приложение не открылось за 6 секунд — показываем кнопку принудительной перезагрузки
+    setTimeout(function() {
+      var loader = document.getElementById('loader');
+      if (loader && !loader.querySelector('.loader-fallback')) {
+        var fallback = document.createElement('div');
+        fallback.className = 'loader-fallback';
+        fallback.style.marginTop = '24px';
+        fallback.innerHTML = '<p class="muted small" style="margin-bottom:10px;font-size:13px;color:#888;">Долгая загрузка?</p>' +
+          '<button onclick="clearCachesAndReload()" style="padding:8px 16px;border-radius:10px;background:rgba(0,0,0,0.06);border:1px solid rgba(0,0,0,0.1);font-size:13px;color:inherit;cursor:pointer;">Обновить без кэша</button>';
+        loader.appendChild(fallback);
+      }
+    }, 6000);
+  </script>
+
+  <script type="module" src="./main.js?v=20261027_02"></script>
+</body>
+</html>
